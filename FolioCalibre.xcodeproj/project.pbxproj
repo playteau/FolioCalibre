@@ -1,0 +1,371 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1E3D52EA6229FA2C8181E4AE /* BookModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD0AE068834F54A7D756942C /* BookModels.swift */; };
+		347500917FB44580E6BF227A /* ServerSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C4A18615B14EB80B9225F8 /* ServerSettingsView.swift */; };
+		3F286F34BF6BE57CF8C83E4D /* CalibreAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98A46534B29E74A10616FD6C /* CalibreAPIClient.swift */; };
+		4143FB0E0D2C04DE311F137D /* FolioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 757BE5240AB776F2722A9F43 /* FolioApp.swift */; };
+		74311414195494F0BE583834 /* PageTurnController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DDDACAB5A5CEBC3C83307FA /* PageTurnController.swift */; };
+		905505BE5337359B05ADDD20 /* EPUBArchiveReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58342F6E27B072424EF05E6B /* EPUBArchiveReader.swift */; };
+		91DDFC2F82C30732B4DDFDE0 /* CalibreBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC5B12AEBBC77AF402A547D /* CalibreBrowserView.swift */; };
+		ACD72A95E62CE714F62DB08D /* BookReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B951F8E0249F6ED0682953D6 /* BookReaderView.swift */; };
+		BD326A1701C80F3EDF585F87 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7D017586FBAC40954E6A6E /* MainTabView.swift */; };
+		C4FF26040141EABE420FDCAD /* ServerConnectionMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B691D6880CDA9E8E60F34999 /* ServerConnectionMonitor.swift */; };
+		C5C601A14EA865B5E7BCB1B6 /* BookMetadataView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4179E795374346BEDA4F7B06 /* BookMetadataView.swift */; };
+		DF8E048549827E839C9D62D7 /* EPUBPaginator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26DA6ECE83CF2D2FADC12152 /* EPUBPaginator.swift */; };
+		E78B06BC703791ADCC335A1A /* KeychainCredentialsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78799C4259BF9AA99E83029D /* KeychainCredentialsStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0A7D017586FBAC40954E6A6E /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		26DA6ECE83CF2D2FADC12152 /* EPUBPaginator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EPUBPaginator.swift; sourceTree = "<group>"; };
+		3DDDACAB5A5CEBC3C83307FA /* PageTurnController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageTurnController.swift; sourceTree = "<group>"; };
+		4179E795374346BEDA4F7B06 /* BookMetadataView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookMetadataView.swift; sourceTree = "<group>"; };
+		4EBCD2C8E4254CB5A0AF8DDB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		58342F6E27B072424EF05E6B /* EPUBArchiveReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EPUBArchiveReader.swift; sourceTree = "<group>"; };
+		6AC5B12AEBBC77AF402A547D /* CalibreBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibreBrowserView.swift; sourceTree = "<group>"; };
+		757BE5240AB776F2722A9F43 /* FolioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolioApp.swift; sourceTree = "<group>"; };
+		78799C4259BF9AA99E83029D /* KeychainCredentialsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainCredentialsStore.swift; sourceTree = "<group>"; };
+		9110A8079E666127AC691AC7 /* FolioCalibre.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FolioCalibre.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		98A46534B29E74A10616FD6C /* CalibreAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibreAPIClient.swift; sourceTree = "<group>"; };
+		B3C4A18615B14EB80B9225F8 /* ServerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSettingsView.swift; sourceTree = "<group>"; };
+		B691D6880CDA9E8E60F34999 /* ServerConnectionMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionMonitor.swift; sourceTree = "<group>"; };
+		B951F8E0249F6ED0682953D6 /* BookReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookReaderView.swift; sourceTree = "<group>"; };
+		CD0AE068834F54A7D756942C /* BookModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookModels.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1EDDD91BB9EB0C50B0EAED31 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				4179E795374346BEDA4F7B06 /* BookMetadataView.swift */,
+				B951F8E0249F6ED0682953D6 /* BookReaderView.swift */,
+				6AC5B12AEBBC77AF402A547D /* CalibreBrowserView.swift */,
+				0A7D017586FBAC40954E6A6E /* MainTabView.swift */,
+				B3C4A18615B14EB80B9225F8 /* ServerSettingsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		3A69CC150C41BA80A0B809E7 = {
+			isa = PBXGroup;
+			children = (
+				9BC3214A4099A5A1FA094644 /* FolioCalibre */,
+				701B9E3E087D220391ADAD17 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		701B9E3E087D220391ADAD17 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9110A8079E666127AC691AC7 /* FolioCalibre.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		8730368183B9A5CCE466009B /* Reader */ = {
+			isa = PBXGroup;
+			children = (
+				58342F6E27B072424EF05E6B /* EPUBArchiveReader.swift */,
+				26DA6ECE83CF2D2FADC12152 /* EPUBPaginator.swift */,
+				3DDDACAB5A5CEBC3C83307FA /* PageTurnController.swift */,
+			);
+			path = Reader;
+			sourceTree = "<group>";
+		};
+		9BC3214A4099A5A1FA094644 /* FolioCalibre */ = {
+			isa = PBXGroup;
+			children = (
+				757BE5240AB776F2722A9F43 /* FolioApp.swift */,
+				4EBCD2C8E4254CB5A0AF8DDB /* Info.plist */,
+				B9AECAA4C4332AF8593B866E /* Models */,
+				F26644BC0BA69DD37E35D910 /* Networking */,
+				8730368183B9A5CCE466009B /* Reader */,
+				1EDDD91BB9EB0C50B0EAED31 /* Views */,
+			);
+			name = FolioCalibre;
+			path = .;
+			sourceTree = "<group>";
+		};
+		B9AECAA4C4332AF8593B866E /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				CD0AE068834F54A7D756942C /* BookModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		F26644BC0BA69DD37E35D910 /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				98A46534B29E74A10616FD6C /* CalibreAPIClient.swift */,
+				78799C4259BF9AA99E83029D /* KeychainCredentialsStore.swift */,
+				B691D6880CDA9E8E60F34999 /* ServerConnectionMonitor.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2228A571A765356E17424841 /* FolioCalibre */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C546F4A5A0A3194C4475BA85 /* Build configuration list for PBXNativeTarget "FolioCalibre" */;
+			buildPhases = (
+				12B34D73E9364B080F8BB371 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FolioCalibre;
+			packageProductDependencies = (
+			);
+			productName = FolioCalibre;
+			productReference = 9110A8079E666127AC691AC7 /* FolioCalibre.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B7AA4B794156613FBDC9C060 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = DA7487B0641ED08F0C41511F /* Build configuration list for PBXProject "FolioCalibre" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 3A69CC150C41BA80A0B809E7;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 701B9E3E087D220391ADAD17 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2228A571A765356E17424841 /* FolioCalibre */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		12B34D73E9364B080F8BB371 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C5C601A14EA865B5E7BCB1B6 /* BookMetadataView.swift in Sources */,
+				1E3D52EA6229FA2C8181E4AE /* BookModels.swift in Sources */,
+				ACD72A95E62CE714F62DB08D /* BookReaderView.swift in Sources */,
+				3F286F34BF6BE57CF8C83E4D /* CalibreAPIClient.swift in Sources */,
+				91DDFC2F82C30732B4DDFDE0 /* CalibreBrowserView.swift in Sources */,
+				905505BE5337359B05ADDD20 /* EPUBArchiveReader.swift in Sources */,
+				DF8E048549827E839C9D62D7 /* EPUBPaginator.swift in Sources */,
+				4143FB0E0D2C04DE311F137D /* FolioApp.swift in Sources */,
+				E78B06BC703791ADCC335A1A /* KeychainCredentialsStore.swift in Sources */,
+				BD326A1701C80F3EDF585F87 /* MainTabView.swift in Sources */,
+				74311414195494F0BE583834 /* PageTurnController.swift in Sources */,
+				C4FF26040141EABE420FDCAD /* ServerConnectionMonitor.swift in Sources */,
+				347500917FB44580E6BF227A /* ServerSettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0AAB646680493FCBE995D9FC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 2LU6NUVA93;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.marcusconnor.foliocalibre;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		36CCBCD1BB3CDDDC2BA96FBC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 2LU6NUVA93;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.marcusconnor.foliocalibre;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BB19D2BBBD792B95008AD1CD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		FDD32519A75FBD854C52BDEF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C546F4A5A0A3194C4475BA85 /* Build configuration list for PBXNativeTarget "FolioCalibre" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0AAB646680493FCBE995D9FC /* Debug */,
+				36CCBCD1BB3CDDDC2BA96FBC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DA7487B0641ED08F0C41511F /* Build configuration list for PBXProject "FolioCalibre" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FDD32519A75FBD854C52BDEF /* Debug */,
+				BB19D2BBBD792B95008AD1CD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B7AA4B794156613FBDC9C060 /* Project object */;
+}
