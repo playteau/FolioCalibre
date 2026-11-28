@@ -32,7 +32,7 @@ struct CalibreBrowserView: View {
                     ContentUnavailableView {
                         Label("Authentication Required", systemImage: "lock.fill")
                     } description: {
-                        Text("This Calibre server requires a username and password.")
+                        Text("This server requires a username and password.")
                     } actions: {
                         Button("Enter Credentials", action: onConfigureServer)
                             .buttonStyle(.borderedProminent)
@@ -41,14 +41,14 @@ struct CalibreBrowserView: View {
                     ContentUnavailableView {
                         Label("Server Unreachable", systemImage: "wifi.exclamationmark")
                     } description: {
-                        Text("\(reason)\nFolio will reconnect automatically as soon as the server responds.")
+                        Text("\(reason)\nIt reconnect automatically as soon as the server responds.")
                     } actions: {
                         Button("Server Settings", action: onConfigureServer)
                             .buttonStyle(.bordered)
                     }
                 }
             }
-            .navigationTitle("Calibre")
+            .navigationTitle("Server")
             .searchable(text: $searchText, prompt: "Title, author, series, or tag")
             .onSubmit(of: .search) {
                 Task { await reloadCatalog() }

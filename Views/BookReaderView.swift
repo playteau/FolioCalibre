@@ -196,11 +196,17 @@ struct BookReaderView: View {
             preferences: preferences,
             effectiveTheme: effectiveTheme
         )
-        currentPageIndex = EPUBPaginator.pageIndex(
-            matchingChapter: book.currentChapterIndex,
-            characterOffset: book.currentCharacterOffset,
-            in: pages
-        )
+        if book.readingProgress == 0,
+           let start = chapters.first(where: { !$0.isFrontMatter }),
+           let target = pages.firstIndex(where: { $0.chapterIndex == start.id }) {
+            currentPageIndex = target
+        } else {
+            currentPageIndex = EPUBPaginator.pageIndex(
+                matchingChapter: book.currentChapterIndex,
+                characterOffset: book.currentCharacterOffset,
+                in: pages
+            )
+        }
     }
 
     private func repaginatePreservingOffset(size: CGSize) {

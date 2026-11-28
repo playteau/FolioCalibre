@@ -6,6 +6,7 @@ struct EPUBChapter: Identifiable, Equatable {
     let id: Int
     let title: String
     let plainText: String
+    var isFrontMatter: Bool = false
 }
 
 struct RenderedBookPage: Identifiable, Equatable {

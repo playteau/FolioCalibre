@@ -16,6 +16,7 @@
 		91DDFC2F82C30732B4DDFDE0 /* CalibreBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC5B12AEBBC77AF402A547D /* CalibreBrowserView.swift */; };
 		ACD72A95E62CE714F62DB08D /* BookReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B951F8E0249F6ED0682953D6 /* BookReaderView.swift */; };
 		BD326A1701C80F3EDF585F87 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7D017586FBAC40954E6A6E /* MainTabView.swift */; };
+		C068FF3630BAD7EB00EC516D /* RecentlyReadSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C068FF3530BAD7DE00EC516D /* RecentlyReadSection.swift */; };
 		C4FF26040141EABE420FDCAD /* ServerConnectionMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B691D6880CDA9E8E60F34999 /* ServerConnectionMonitor.swift */; };
 		C5C601A14EA865B5E7BCB1B6 /* BookMetadataView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4179E795374346BEDA4F7B06 /* BookMetadataView.swift */; };
 		DF8E048549827E839C9D62D7 /* EPUBPaginator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26DA6ECE83CF2D2FADC12152 /* EPUBPaginator.swift */; };
@@ -37,6 +38,8 @@
 		B3C4A18615B14EB80B9225F8 /* ServerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSettingsView.swift; sourceTree = "<group>"; };
 		B691D6880CDA9E8E60F34999 /* ServerConnectionMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionMonitor.swift; sourceTree = "<group>"; };
 		B951F8E0249F6ED0682953D6 /* BookReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookReaderView.swift; sourceTree = "<group>"; };
+		C068FF3430ADD28200EC516D /* Media.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Media.xcassets; sourceTree = "<group>"; };
+		C068FF3530BAD7DE00EC516D /* RecentlyReadSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentlyReadSection.swift; sourceTree = "<group>"; };
 		CD0AE068834F54A7D756942C /* BookModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookModels.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -44,6 +47,7 @@
 		1EDDD91BB9EB0C50B0EAED31 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				C068FF3530BAD7DE00EC516D /* RecentlyReadSection.swift */,
 				4179E795374346BEDA4F7B06 /* BookMetadataView.swift */,
 				B951F8E0249F6ED0682953D6 /* BookReaderView.swift */,
 				6AC5B12AEBBC77AF402A547D /* CalibreBrowserView.swift */,
@@ -56,6 +60,7 @@
 		3A69CC150C41BA80A0B809E7 = {
 			isa = PBXGroup;
 			children = (
+				C068FF3430ADD28200EC516D /* Media.xcassets */,
 				9BC3214A4099A5A1FA094644 /* FolioCalibre */,
 				701B9E3E087D220391ADAD17 /* Products */,
 			);
@@ -173,6 +178,7 @@
 				DF8E048549827E839C9D62D7 /* EPUBPaginator.swift in Sources */,
 				4143FB0E0D2C04DE311F137D /* FolioApp.swift in Sources */,
 				E78B06BC703791ADCC335A1A /* KeychainCredentialsStore.swift in Sources */,
+				C068FF3630BAD7EB00EC516D /* RecentlyReadSection.swift in Sources */,
 				BD326A1701C80F3EDF585F87 /* MainTabView.swift in Sources */,
 				74311414195494F0BE583834 /* PageTurnController.swift in Sources */,
 				C4FF26040141EABE420FDCAD /* ServerConnectionMonitor.swift in Sources */,
@@ -190,6 +196,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = 2LU6NUVA93;
 				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -197,6 +204,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.marcusconnor.foliocalibre;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 6.0;
@@ -211,6 +219,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = 2LU6NUVA93;
 				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -218,6 +227,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.marcusconnor.foliocalibre;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 6.0;

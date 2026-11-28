@@ -14,7 +14,8 @@ struct MainTabView: View {
         case downloaded
         case settings
     }
-
+    
+// App Tab Navigation
     var body: some View {
         TabView(selection: $selectedTab) {
             ReadingNowView(
@@ -24,7 +25,7 @@ struct MainTabView: View {
                 onOpenSettings: { selectedTab = .settings }
             )
             .tabItem {
-                Label("Reading Now", systemImage: "book.fill")
+                Label("Home", systemImage: "house.fill")
             }
             .tag(AppTab.readingNow)
 
@@ -34,7 +35,7 @@ struct MainTabView: View {
                 onConfigureServer: { selectedTab = .settings }
             )
             .tabItem {
-                Label("Calibre", systemImage: "server.rack")
+                Label("Server", systemImage: "books.vertical.fill")
             }
             .tag(AppTab.calibre)
 
@@ -43,7 +44,7 @@ struct MainTabView: View {
                 onOpenBook: { activeReadingBook = $0 }
             )
             .tabItem {
-                Label("On iPhone", systemImage: "arrow.down.circle.fill")
+                Label("Downloaded", systemImage: "arrow.down.circle.fill")
             }
             .tag(AppTab.downloaded)
 
@@ -80,7 +81,7 @@ struct ReadingNowView: View {
 
                     if let book = currentBook {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Current Read")
+                            Text("Currently Reading")
                                 .font(.headline)
                                 .foregroundStyle(.secondary)
 
@@ -136,6 +137,12 @@ struct ReadingNowView: View {
                             }
                             .buttonStyle(.plain)
                         }
+
+                        RecentlyReadSection(
+                            books: localBooks,
+                            currentBook: book,
+                            onSelect: onOpenBook
+                        )
                     } else {
                         ContentUnavailableView(
                             "Your Shelf Is Ready",
@@ -229,7 +236,6 @@ struct ServerStatusPill: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(.thinMaterial, in: Capsule())
         }
         .buttonStyle(.plain)
     }
