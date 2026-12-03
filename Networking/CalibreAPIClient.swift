@@ -115,6 +115,9 @@ final class CalibreAPIClient {
         return "Covers/\(filename)"
     }
 
+    /// Downloads the EPUB straight to disk with a download task (fast), instead of
+    /// reading it one byte at a time. The file is saved under a temporary ".part" name
+    /// first, so a failed download never overwrites a book you already have.
     func downloadEPUB(
         book: CalibreBookDTO,
         libraryID: String,
@@ -122,39 +125,72 @@ final class CalibreAPIClient {
     ) async throws -> String {
         guard book.hasEPUB else { throw CalibreAPIError.missingEPUBFormat }
         let downloadURL = try endpoint(path: "/get/epub/\(book.id)/\(libraryID)")
-        let (bytes, response) = try await session.bytes(for: authorizedRequest(url: downloadURL))
-        try validateHTTPResponse(response)
+        let request = authorizedRequest(url: downloadURL)
 
-        let expectedLength = max(response.expectedContentLength, book.mainFormatSizeBytes)
         let booksDir = try Self.booksDirectory()
         let filename = "\(libraryID)-\(book.id).epub"
         let destinationURL = booksDir.appendingPathComponent(filename)
+        let stagingURL = booksDir.appendingPathComponent(filename + ".part")
+        let knownSize = book.mainFormatSizeBytes
 
-        if FileManager.default.fileExists(atPath: destinationURL.path) {
-            try FileManager.default.removeItem(at: destinationURL)
-        }
-        FileManager.default.createFile(atPath: destinationURL.path, contents: nil)
-        let handle = try FileHandle(forWritingTo: destinationURL)
-        defer { try? handle.close() }
-
-        var buffer = Data()
-        buffer.reserveCapacity(32_768)
-        var received: Int64 = 0
-
-        for try await byte in bytes {
-            buffer.append(byte)
-            received += 1
-            if buffer.count >= 32_768 {
-                try handle.write(contentsOf: buffer)
-                buffer.removeAll(keepingCapacity: true)
-                if expectedLength > 0 {
-                    onProgress(min(0.99, Double(received) / Double(expectedLength)))
+        let progressBox = DownloadProgressBox()
+        let statusCode: Int
+        do {
+            statusCode = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int, Error>) in
+                let task = session.downloadTask(with: request) { tempURL, response, error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                        return
+                    }
+                    guard let tempURL, let response else {
+                        continuation.resume(throwing: URLError(.badServerResponse))
+                        return
+                    }
+                    do {
+                        // The system deletes tempURL as soon as this closure returns, so move it now.
+                        let fileManager = FileManager.default
+                        if fileManager.fileExists(atPath: stagingURL.path) {
+                            try fileManager.removeItem(at: stagingURL)
+                        }
+                        try fileManager.moveItem(at: tempURL, to: stagingURL)
+                        continuation.resume(returning: (response as? HTTPURLResponse)?.statusCode ?? 0)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
                 }
+
+                progressBox.observation = task.observe(\.countOfBytesReceived, options: [.new]) { observedTask, _ in
+                    let total = max(observedTask.countOfBytesExpectedToReceive, knownSize)
+                    guard total > 0 else { return }
+                    let fraction = min(0.99, Double(observedTask.countOfBytesReceived) / Double(total))
+                    // Report in 1% steps so the UI isn't flooded with updates.
+                    guard fraction - progressBox.lastReported >= 0.01 else { return }
+                    progressBox.lastReported = fraction
+                    onProgress(fraction)
+                }
+                task.resume()
             }
+        } catch {
+            progressBox.stop()
+            try? FileManager.default.removeItem(at: stagingURL)
+            throw error
         }
-        if !buffer.isEmpty {
-            try handle.write(contentsOf: buffer)
+        progressBox.stop()
+
+        let fileManager = FileManager.default
+        if statusCode == 401 || statusCode == 403 {
+            try? fileManager.removeItem(at: stagingURL)
+            throw CalibreAPIError.unauthorized
         }
+        guard statusCode == 0 || (200...299).contains(statusCode) else {
+            try? fileManager.removeItem(at: stagingURL)
+            throw CalibreAPIError.serverError(statusCode: statusCode)
+        }
+
+        if fileManager.fileExists(atPath: destinationURL.path) {
+            try fileManager.removeItem(at: destinationURL)
+        }
+        try fileManager.moveItem(at: stagingURL, to: destinationURL)
         onProgress(1.0)
         return "Books/\(filename)"
     }
@@ -217,6 +253,17 @@ final class CalibreAPIClient {
         guard (200...299).contains(http.statusCode) else {
             throw CalibreAPIError.serverError(statusCode: http.statusCode)
         }
+    }
+}
+
+/// Holds the progress observer for one download and throttles how often progress is reported.
+private final class DownloadProgressBox: @unchecked Sendable {
+    var observation: NSKeyValueObservation?
+    var lastReported: Double = 0
+
+    func stop() {
+        observation?.invalidate()
+        observation = nil
     }
 }
 

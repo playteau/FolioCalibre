@@ -6,8 +6,11 @@ import UIKit
 struct PageTurnController: UIViewControllerRepresentable {
     let pages: [RenderedBookPage]
     @Binding var currentIndex: Int
+    /// Goes up every time the book is re-paginated, so cached neighbour pages get rebuilt.
+    let layoutVersion: Int
     let horizontalMargin: CGFloat
     let backgroundColor: UIColor
+    let textColor: UIColor
     let secondaryTextColor: UIColor
     let onToggleChrome: () -> Void
     let onPageChanged: (RenderedBookPage) -> Void
@@ -35,22 +38,41 @@ struct PageTurnController: UIViewControllerRepresentable {
         if let initialVC = context.coordinator.makeLeafController(at: currentIndex) {
             pvc.setViewControllers([initialVC], direction: .forward, animated: false)
         }
+
+        context.coordinator.appliedBackground = backgroundColor
+        context.coordinator.appliedText = textColor
+        context.coordinator.appliedLayoutVersion = layoutVersion
         return pvc
     }
 
     func updateUIViewController(_ pvc: UIPageViewController, context: Context) {
-        context.coordinator.parent = self
+        let coordinator = context.coordinator
+        coordinator.parent = self
         pvc.view.backgroundColor = backgroundColor
 
         guard !pages.isEmpty else { return }
         let clampedIndex = min(max(0, currentIndex), pages.count - 1)
 
+        // Pages next to the visible one are created ahead of time. If the colours or the
+        // layout changed, those cached pages are out of date and must be rebuilt.
+        let needsRebuild =
+            coordinator.appliedBackground != backgroundColor ||
+            coordinator.appliedText != textColor ||
+            coordinator.appliedLayoutVersion != layoutVersion
+        coordinator.appliedBackground = backgroundColor
+        coordinator.appliedText = textColor
+        coordinator.appliedLayoutVersion = layoutVersion
+
         if let visible = pvc.viewControllers?.first as? SinglePageLeafController {
             if visible.pageIndex != clampedIndex {
                 let direction: UIPageViewController.NavigationDirection =
                     clampedIndex > visible.pageIndex ? .forward : .reverse
-                if let targetVC = context.coordinator.makeLeafController(at: clampedIndex) {
-                    pvc.setViewControllers([targetVC], direction: direction, animated: true)
+                if let targetVC = coordinator.makeLeafController(at: clampedIndex) {
+                    pvc.setViewControllers([targetVC], direction: direction, animated: !needsRebuild)
+                }
+            } else if needsRebuild {
+                if let freshVC = coordinator.makeLeafController(at: clampedIndex) {
+                    pvc.setViewControllers([freshVC], direction: .forward, animated: false)
                 }
             } else {
                 visible.configure(
@@ -58,6 +80,7 @@ struct PageTurnController: UIViewControllerRepresentable {
                     totalPages: pages.count,
                     margin: horizontalMargin,
                     background: backgroundColor,
+                    textColor: textColor,
                     secondaryColor: secondaryTextColor
                 )
             }
@@ -66,6 +89,9 @@ struct PageTurnController: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
         var parent: PageTurnController
+        var appliedBackground: UIColor?
+        var appliedText: UIColor?
+        var appliedLayoutVersion: Int = -1
 
         init(parent: PageTurnController) {
             self.parent = parent
@@ -80,6 +106,7 @@ struct PageTurnController: UIViewControllerRepresentable {
                 totalPages: parent.pages.count,
                 margin: parent.horizontalMargin,
                 background: parent.backgroundColor,
+                textColor: parent.textColor,
                 secondaryColor: parent.secondaryTextColor
             )
             return vc
@@ -184,12 +211,22 @@ final class SinglePageLeafController: UIViewController {
         totalPages: Int,
         margin: CGFloat,
         background: UIColor,
+        textColor: UIColor,
         secondaryColor: UIColor
     ) {
         view.backgroundColor = background
         headerLabel.text = page.chapterTitle
         headerLabel.textColor = secondaryColor
-        textView.attributedText = page.attributedSlice
+
+        // The text colour is applied here, not when the book is paginated,
+        // so changing colours never needs a re-flow.
+        let styled = NSMutableAttributedString(attributedString: page.attributedSlice)
+        styled.addAttribute(
+            .foregroundColor,
+            value: textColor,
+            range: NSRange(location: 0, length: styled.length)
+        )
+        textView.attributedText = styled
         textView.textContainerInset = UIEdgeInsets(top: 0, left: margin - 24, bottom: 0, right: margin - 24)
 
         footerLabel.text = "\(page.pageNumber) of \(totalPages)"

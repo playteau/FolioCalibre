@@ -17,6 +17,7 @@
 		ACD72A95E62CE714F62DB08D /* BookReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B951F8E0249F6ED0682953D6 /* BookReaderView.swift */; };
 		BD326A1701C80F3EDF585F87 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7D017586FBAC40954E6A6E /* MainTabView.swift */; };
 		C068FF3630BAD7EB00EC516D /* RecentlyReadSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C068FF3530BAD7DE00EC516D /* RecentlyReadSection.swift */; };
+		C068FF3830C1808C00EC516D /* ReaderWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C068FF3730C1806800EC516D /* ReaderWebView.swift */; };
 		C4FF26040141EABE420FDCAD /* ServerConnectionMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B691D6880CDA9E8E60F34999 /* ServerConnectionMonitor.swift */; };
 		C5C601A14EA865B5E7BCB1B6 /* BookMetadataView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4179E795374346BEDA4F7B06 /* BookMetadataView.swift */; };
 		DF8E048549827E839C9D62D7 /* EPUBPaginator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26DA6ECE83CF2D2FADC12152 /* EPUBPaginator.swift */; };
@@ -40,6 +41,7 @@
 		B951F8E0249F6ED0682953D6 /* BookReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookReaderView.swift; sourceTree = "<group>"; };
 		C068FF3430ADD28200EC516D /* Media.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Media.xcassets; sourceTree = "<group>"; };
 		C068FF3530BAD7DE00EC516D /* RecentlyReadSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentlyReadSection.swift; sourceTree = "<group>"; };
+		C068FF3730C1806800EC516D /* ReaderWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderWebView.swift; sourceTree = "<group>"; };
 		CD0AE068834F54A7D756942C /* BookModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookModels.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -77,6 +79,7 @@
 		8730368183B9A5CCE466009B /* Reader */ = {
 			isa = PBXGroup;
 			children = (
+				C068FF3730C1806800EC516D /* ReaderWebView.swift */,
 				58342F6E27B072424EF05E6B /* EPUBArchiveReader.swift */,
 				26DA6ECE83CF2D2FADC12152 /* EPUBPaginator.swift */,
 				3DDDACAB5A5CEBC3C83307FA /* PageTurnController.swift */,
@@ -177,6 +180,7 @@
 				905505BE5337359B05ADDD20 /* EPUBArchiveReader.swift in Sources */,
 				DF8E048549827E839C9D62D7 /* EPUBPaginator.swift in Sources */,
 				4143FB0E0D2C04DE311F137D /* FolioApp.swift in Sources */,
+				C068FF3830C1808C00EC516D /* ReaderWebView.swift in Sources */,
 				E78B06BC703791ADCC335A1A /* KeychainCredentialsStore.swift in Sources */,
 				C068FF3630BAD7EB00EC516D /* RecentlyReadSection.swift in Sources */,
 				BD326A1701C80F3EDF585F87 /* MainTabView.swift in Sources */,

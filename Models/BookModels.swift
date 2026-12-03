@@ -314,6 +314,90 @@ enum ReaderThemePalette: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+// MARK: - Reader colours (presets or custom)
+
+/// The background and text colours the reader is using right now.
+struct ReaderColors: Equatable {
+    var background: Color
+    var text: Color
+    var isDark: Bool
+}
+
+extension Color {
+    /// Builds a colour from "#RRGGBB". Returns nil if the text isn't a valid hex colour.
+    init?(readerHex hex: String) {
+        var text = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+        self.init(
+            .sRGB,
+            red: Double((value >> 16) & 0xFF) / 255,
+            green: Double((value >> 8) & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255,
+            opacity: 1
+        )
+    }
+}
+
+/// Colour maths for the contrast check (WCAG contrast ratio).
+enum ReaderColorMath {
+    static func rgb(_ color: UIColor) -> (r: Double, g: Double, b: Double) {
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+        if color.getRed(&r, green: &g, blue: &b, alpha: &a) {
+            return (Double(r), Double(g), Double(b))
+        }
+        var white: CGFloat = 0
+        if color.getWhite(&white, alpha: &a) {
+            return (Double(white), Double(white), Double(white))
+        }
+        return (0, 0, 0)
+    }
+
+    static func luminance(_ color: UIColor) -> Double {
+        let c = rgb(color)
+        func channel(_ v: Double) -> Double {
+            v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+    }
+
+    /// 1 (no contrast) to 21 (black on white). 4.5 or more is comfortable for body text.
+    static func contrast(_ first: UIColor, _ second: UIColor) -> Double {
+        let a = luminance(first)
+        let b = luminance(second)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    static func hex(from color: UIColor) -> String {
+        let c = rgb(color)
+        func byte(_ v: Double) -> UInt32 {
+            UInt32(max(0, min(255, (v * 255).rounded())))
+        }
+        return String(format: "#%02X%02X%02X", byte(c.r), byte(c.g), byte(c.b))
+    }
+
+    /// Nudges the text colour towards black or white, as little as needed, until it is easy to read.
+    static func fixedTextColor(text: UIColor, background: UIColor, minimum: Double = 4.5) -> UIColor {
+        let target: UIColor = contrast(.white, background) >= contrast(.black, background) ? .white : .black
+        let from = rgb(text)
+        let to = rgb(target)
+        for step in 0...20 {
+            let f = Double(step) / 20
+            let candidate = UIColor(
+                red: CGFloat(from.r + (to.r - from.r) * f),
+                green: CGFloat(from.g + (to.g - from.g) * f),
+                blue: CGFloat(from.b + (to.b - from.b) * f),
+                alpha: 1
+            )
+            if contrast(candidate, background) >= minimum { return candidate }
+        }
+        return target
+    }
+}
+
 @Observable
 final class ReaderPreferences {
     var typeface: ReaderTypeface { didSet { persist() } }
@@ -324,6 +408,9 @@ final class ReaderPreferences {
     var matchSystemDarkMode: Bool { didSet { persist() } }
     var softwareBrightness: Double { didSet { persist() } }
     var fullJustification: Bool { didSet { persist() } }
+    var useCustomColors: Bool { didSet { persist() } }
+    var customBackgroundHex: String { didSet { persist() } }
+    var customTextHex: String { didSet { persist() } }
 
     private static let key = "folio.readerPreferences"
 
@@ -335,7 +422,10 @@ final class ReaderPreferences {
         theme: ReaderThemePalette = .calm,
         matchSystemDarkMode: Bool = true,
         softwareBrightness: Double = 1.0,
-        fullJustification: Bool = true
+        fullJustification: Bool = true,
+        useCustomColors: Bool = false,
+        customBackgroundHex: String = "#F8F3E8",
+        customTextHex: String = "#26211C"
     ) {
         self.typeface = typeface
         self.fontSize = fontSize
@@ -345,6 +435,9 @@ final class ReaderPreferences {
         self.matchSystemDarkMode = matchSystemDarkMode
         self.softwareBrightness = softwareBrightness
         self.fullJustification = fullJustification
+        self.useCustomColors = useCustomColors
+        self.customBackgroundHex = customBackgroundHex
+        self.customTextHex = customTextHex
     }
 
     func effectiveTheme(for systemScheme: ColorScheme) -> ReaderThemePalette {
@@ -357,6 +450,22 @@ final class ReaderPreferences {
         return theme
     }
 
+    /// The colours to draw the page with: custom colours if chosen, otherwise the preset.
+    func resolvedColors(for systemScheme: ColorScheme) -> ReaderColors {
+        if useCustomColors {
+            let background = Color(readerHex: customBackgroundHex) ?? ReaderThemePalette.calm.backgroundColor
+            let text = Color(readerHex: customTextHex) ?? ReaderThemePalette.calm.textColor
+            let isDark = ReaderColorMath.luminance(UIColor(background)) < 0.4
+            return ReaderColors(background: background, text: text, isDark: isDark)
+        }
+        let palette = effectiveTheme(for: systemScheme)
+        return ReaderColors(
+            background: palette.backgroundColor,
+            text: palette.textColor,
+            isDark: palette.isDark
+        )
+    }
+
     private struct Snapshot: Codable {
         var typeface: ReaderTypeface
         var fontSize: Double
@@ -366,6 +475,10 @@ final class ReaderPreferences {
         var matchSystemDarkMode: Bool
         var softwareBrightness: Double
         var fullJustification: Bool
+        // Optional so settings saved by older versions still load.
+        var useCustomColors: Bool?
+        var customBackgroundHex: String?
+        var customTextHex: String?
     }
 
     private func persist() {
@@ -377,7 +490,10 @@ final class ReaderPreferences {
             theme: theme,
             matchSystemDarkMode: matchSystemDarkMode,
             softwareBrightness: softwareBrightness,
-            fullJustification: fullJustification
+            fullJustification: fullJustification,
+            useCustomColors: useCustomColors,
+            customBackgroundHex: customBackgroundHex,
+            customTextHex: customTextHex
         )
         if let data = try? JSONEncoder().encode(snap) {
             UserDefaults.standard.set(data, forKey: Self.key)
@@ -399,7 +515,11 @@ final class ReaderPreferences {
             theme: snap.theme,
             matchSystemDarkMode: snap.matchSystemDarkMode,
             softwareBrightness: snap.softwareBrightness,
-            fullJustification: snap.fullJustification
+            fullJustification: snap.fullJustification,
+            useCustomColors: snap.useCustomColors ?? false,
+            customBackgroundHex: snap.customBackgroundHex ?? "#F8F3E8",
+            customTextHex: snap.customTextHex ?? "#26211C"
         )
     }
 }
+

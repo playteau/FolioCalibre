@@ -1,10 +1,195 @@
 import Foundation
 import Compression
 
+// MARK: - Types used by the web reader
+
+/// One file of the book in reading order (cover, title page, chapter file...).
+struct EPUBSection: Identifiable, Equatable, Sendable {
+    let id: Int                 // position in reading order
+    let relativePath: String    // path inside the extracted book folder
+    let title: String
+    let startsChapter: Bool     // listed in the table of contents
+    let isFrontMatter: Bool
+    let characterCount: Int     // amount of text, used to estimate progress and pages
+}
+
+/// One row of the Contents list.
+struct ReaderChapterItem: Identifiable, Equatable, Sendable {
+    let id: Int                 // index of the section where the chapter starts
+    let title: String
+}
+
+/// A book unpacked on disk and ready for the web reader.
+struct EPUBBook: Sendable {
+    let rootURL: URL
+    let sections: [EPUBSection]
+    let chapters: [ReaderChapterItem]
+    let totalCharacters: Int
+    let firstBodySection: Int
+
+    func charactersBefore(section index: Int) -> Int {
+        sections.prefix(max(0, index)).reduce(0) { $0 + $1.characterCount }
+    }
+
+    /// Turns "how far through the whole book" (0...1) into a section and a position inside it.
+    func location(forFraction fraction: Double) -> (section: Int, progression: Double) {
+        guard !sections.isEmpty else { return (0, 0) }
+        guard totalCharacters > 0 else { return (firstBodySection, 0) }
+        let target = min(max(fraction, 0), 1) * Double(totalCharacters)
+        var running = 0.0
+        for section in sections {
+            let end = running + Double(section.characterCount)
+            if target < end, section.characterCount > 0 {
+                let within = (target - running) / Double(section.characterCount)
+                return (section.id, min(max(within, 0), 0.9999))
+            }
+            running = end
+        }
+        return (sections.count - 1, 0)
+    }
+}
+
 /// Zero-dependency native iOS EPUB reader using Apple's Compression framework (RAW DEFLATE)
 /// and Foundation XMLParser to read META-INF/container.xml, the OPF spine, the table of
 /// contents (EPUB 3 nav or EPUB 2 NCX), and XHTML chapters.
 enum EPUBArchiveReader {
+
+    // MARK: Web reader entry point
+
+    /// Unpacks the EPUB into the Caches folder (once) and describes its sections.
+    /// Safe to call off the main thread.
+    static func openBook(from epubURL: URL?, cacheKey: String) -> EPUBBook? {
+        guard
+            let epubURL,
+            let archiveData = try? Data(contentsOf: epubURL),
+            let entries = try? MinimalZipReader.readEntries(from: archiveData),
+            let containerBytes = entries["META-INF/container.xml"],
+            let opfPath = ContainerXMLParser.parseOPFPath(from: containerBytes),
+            let opfBytes = entries[opfPath]
+        else {
+            return nil
+        }
+
+        let opfDir = EPUBPathResolver.directory(of: opfPath)
+        let opf = OPFPackageParser.parse(from: opfBytes, baseDirectory: opfDir)
+        guard !opf.spinePaths.isEmpty else { return nil }
+
+        // 1. Unpack to disk so the web view can load pages, images, CSS and fonts by path.
+        let fileManager = FileManager.default
+        guard let caches = try? fileManager.url(
+            for: .cachesDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        ) else { return nil }
+
+        let safeKey = String(cacheKey.map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "_" })
+        let rootURL = caches
+            .appendingPathComponent("EPUBReader", isDirectory: true)
+            .appendingPathComponent(safeKey, isDirectory: true)
+
+        let markerURL = rootURL.appendingPathComponent(".folio-extracted")
+        let marker = "\(archiveData.count)"
+        let alreadyExtracted = (try? String(contentsOf: markerURL, encoding: .utf8)) == marker
+
+        if !alreadyExtracted {
+            try? fileManager.removeItem(at: rootURL)
+            try? fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
+            for (name, data) in entries {
+                guard let relative = safeRelativePath(name) else { continue }
+                let fileURL = rootURL.appendingPathComponent(relative)
+                try? fileManager.createDirectory(
+                    at: fileURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try? data.write(to: fileURL, options: .atomic)
+            }
+            try? marker.write(to: markerURL, atomically: true, encoding: .utf8)
+        }
+
+        // 2. Describe every file in reading order.
+        let toc = loadTOC(opf: opf, entries: entries)
+        let hasTOC = !toc.titles.isEmpty
+
+        var drafts: [(path: String, title: String, startsChapter: Bool, characters: Int)] = []
+        var currentTitle: String?
+        var declaredStartIndex: Int?
+
+        for path in opf.spinePaths {
+            guard let data = entries[path], safeRelativePath(path) != nil else { continue }
+
+            let extracted = XHTMLTextExtractor.extract(from: data, defaultTitle: "")
+            let characters = extracted.body.trimmingCharacters(in: .whitespacesAndNewlines).count
+
+            var startsChapter = false
+            if let tocTitle = toc.titles[path] {
+                currentTitle = tocTitle
+                startsChapter = true
+            } else if !hasTOC, !extracted.title.isEmpty {
+                currentTitle = extracted.title
+                startsChapter = true
+            }
+
+            if path == toc.bodyStartPath, declaredStartIndex == nil {
+                declaredStartIndex = drafts.count
+            }
+            drafts.append((path, currentTitle ?? "Front Matter", startsChapter, characters))
+        }
+
+        guard !drafts.isEmpty else { return nil }
+
+        // 3. Work out where real reading starts.
+        let firstBody: Int
+        if let declaredStartIndex {
+            firstBody = declaredStartIndex
+        } else if let guess = drafts.firstIndex(where: {
+            $0.startsChapter && $0.characters >= 150 && !isFrontMatterTitle($0.title)
+        }) {
+            firstBody = guess
+        } else {
+            firstBody = 0
+        }
+
+        let sections = drafts.enumerated().map { index, draft in
+            EPUBSection(
+                id: index,
+                relativePath: draft.path,
+                title: draft.title,
+                startsChapter: draft.startsChapter,
+                isFrontMatter: index < firstBody,
+                characterCount: draft.characters
+            )
+        }
+
+        var chapters = sections
+            .filter { $0.startsChapter }
+            .map { ReaderChapterItem(id: $0.id, title: $0.title) }
+        if chapters.isEmpty {
+            chapters = [ReaderChapterItem(id: firstBody, title: "Start of Book")]
+        }
+
+        return EPUBBook(
+            rootURL: rootURL,
+            sections: sections,
+            chapters: chapters,
+            totalCharacters: sections.reduce(0) { $0 + $1.characterCount },
+            firstBodySection: firstBody
+        )
+    }
+
+    /// Keeps archive entry names inside the book folder ("../" tricks are refused).
+    private static func safeRelativePath(_ name: String) -> String? {
+        var parts: [String] = []
+        for component in name.split(separator: "/", omittingEmptySubsequences: true) {
+            if component == "." { continue }
+            if component == ".." { return nil }
+            parts.append(String(component))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "/")
+    }
+
+    // MARK: Text-only chapters (older reader)
+
     static func loadChapters(from epubURL: URL?, fallbackTitle: String, fallbackSummary: String) -> [EPUBChapter] {
         guard
             let epubURL,
