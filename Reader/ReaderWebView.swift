@@ -38,7 +38,7 @@ struct ReaderWebStyle: Equatable {
             ? "text-align: justify; -webkit-hyphens: auto; hyphens: auto;"
             : "text-align: left;"
         return """
-        :root { color-scheme: \(isDark ? "dark" : "light"); }
+        :root { color-scheme: \(isDark ? "dark" : "light"); --folio-highlight: \(isDark ? "rgba(255, 214, 10, 0.30)" : "rgba(255, 190, 0, 0.40)"); }
         html {
           width: 100vw !important;
           height: 100vh !important;
@@ -74,6 +74,14 @@ struct ReaderWebStyle: Equatable {
           background-color: transparent !important;
           font-family: inherit !important;
         }
+        body { overflow-wrap: break-word; word-wrap: break-word; }
+        div, p, blockquote, section, article, aside, header, footer, nav, ul, ol, li, dl, dd, dt, h1, h2, h3, h4, h5, h6 {
+          width: auto !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          box-sizing: border-box !important;
+        }
+        table { max-width: 100% !important; }
         p, li, blockquote, dd, dt, td, th {
           font-size: 1em !important;
           line-height: \(lineHeight) !important;
@@ -180,6 +188,276 @@ enum ReaderWebScript {
         });
       }
 
+      var BLOCK_TAGS = {
+        p: 1, li: 1, h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1, blockquote: 1, dd: 1, dt: 1,
+        td: 1, th: 1, div: 1, section: 1, article: 1, aside: 1, figcaption: 1, pre: 1, caption: 1
+      };
+      var speechSentences = [];
+
+      var blockCache = new WeakMap();
+
+      function isBlockDisplay(el) {
+        var display = window.getComputedStyle(el).display;
+        return display === 'block' || display === 'list-item' || display === 'flex' || display === 'grid' ||
+               display === 'flow-root' || display === 'table' || display.indexOf('table-') === 0;
+      }
+
+      // The paragraph-like box a piece of text sits in, judged by how the page is actually laid out
+      // (not by tag name). Text in different tags that flows as one paragraph stays together.
+      function blockOf(node) {
+        var start = node.parentElement;
+        if (!start) { return document.body; }
+        if (blockCache.has(start)) { return blockCache.get(start); }
+        var el = start;
+        while (el && el !== document.body && !isBlockDisplay(el)) { el = el.parentElement; }
+        var result = el || document.body;
+        blockCache.set(start, result);
+        return result;
+      }
+
+      function splitSentences(text) {
+        var pieces = [];
+        if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+          var lang = document.documentElement.getAttribute('lang') ||
+                     document.documentElement.getAttribute('xml:lang') || undefined;
+          var segmenter;
+          try {
+            segmenter = new Intl.Segmenter(lang, { granularity: 'sentence' });
+          } catch (e) {
+            segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' });
+          }
+          var iterator = segmenter.segment(text)[Symbol.iterator]();
+          var step = iterator.next();
+          while (!step.done) {
+            pieces.push({ start: step.value.index, end: step.value.index + step.value.segment.length });
+            step = iterator.next();
+          }
+        } else {
+          var pattern = /[^.!?]+[.!?]*["'\u201d\u2019)\]]*\s*/g;
+          var match;
+          while ((match = pattern.exec(text)) !== null) {
+            if (match[0].length === 0) { pattern.lastIndex++; continue; }
+            pieces.push({ start: match.index, end: match.index + match[0].length });
+          }
+        }
+        return pieces;
+      }
+
+      function locate(nodes, starts, offset, isEnd) {
+        for (var i = 0; i < nodes.length; i++) {
+          var length = nodes[i].nodeValue.length;
+          var begin = starts[i];
+          if (offset < begin + length || (isEnd && offset === begin + length)) {
+            return { node: nodes[i], offset: Math.max(0, offset - begin) };
+          }
+        }
+        var last = nodes[nodes.length - 1];
+        return { node: last, offset: last.nodeValue.length };
+      }
+
+      function shouldSkipText(parent) {
+        if (!parent.closest) { return false; }
+        if (parent.closest('script, style, noscript, head, title, svg')) { return true; }
+        var sup = parent.closest('sup');
+        if (sup) {
+          // Footnote markers such as 1, [2] or * are not read aloud. Things like 23rd are.
+          return /^[\s\d\[\]()*\u2020\u2021,.\-]*$/.test(sup.textContent || '');
+        }
+        return false;
+      }
+
+      var ABBREVIATION = /\b(Mr|Mrs|Ms|Dr|St|Prof|Sr|Jr|vs|etc|No|Fig|Vol)\.$/;
+
+      function collectSentences() {
+        var result = [];
+        if (!document.body) { return result; }
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+        var groups = [];
+        var current = null;
+        var node = walker.nextNode();
+        while (node) {
+          var parent = node.parentElement;
+          if (parent && !shouldSkipText(parent)) {
+            var block = blockOf(node);
+            if (!current || current.block !== block) {
+              current = { block: block, nodes: [] };
+              groups.push(current);
+            }
+            current.nodes.push(node);
+          }
+          node = walker.nextNode();
+        }
+        for (var g = 0; g < groups.length; g++) {
+          var nodes = groups[g].nodes;
+          var starts = [];
+          var text = '';
+          for (var n = 0; n < nodes.length; n++) {
+            starts.push(text.length);
+            text += nodes[n].nodeValue;
+          }
+          if (!/\S/.test(text)) { continue; }
+
+          // Cut the paragraph into sentences, then glue back together any cut that is not a real
+          // sentence end: no full stop before it, a lowercase start after it, or an abbreviation like Mr.
+          var pieces = [];
+          var cuts = splitSentences(text);
+          for (var p = 0; p < cuts.length; p++) {
+            var piece = { start: cuts[p].start, end: cuts[p].end };
+            if (pieces.length) {
+              var previous = pieces[pieces.length - 1];
+              var previousText = text.substring(previous.start, previous.end).trim();
+              var nextText = text.substring(piece.start, piece.end).trim();
+              var endsSentence = /[.!?\u2026]["'\u201d\u2019)\]]*$/.test(previousText) && !ABBREVIATION.test(previousText);
+              var startsLowercase = /^["'\u201c\u2018(\[]*[a-z]/.test(nextText);
+              if (!endsSentence || startsLowercase) {
+                previous.end = piece.end;
+                continue;
+              }
+            }
+            pieces.push(piece);
+          }
+
+          for (var q = 0; q < pieces.length; q++) {
+            var spoken = text.substring(pieces[q].start, pieces[q].end).replace(/\s+/g, ' ').trim();
+            if (!/[\p{L}\p{N}]/u.test(spoken)) { continue; }
+            var a = locate(nodes, starts, pieces[q].start, false);
+            var b = locate(nodes, starts, pieces[q].end, true);
+            var range = document.createRange();
+            range.setStart(a.node, a.offset);
+            range.setEnd(b.node, b.offset);
+            result.push({ range: range, text: spoken, block: groups[g].block });
+          }
+        }
+        return result;
+      }
+
+      var currentSpeechIndex = -1;
+      var overlay = null;
+
+      function ensureOverlay() {
+        if (overlay && overlay.parentNode) { return overlay; }
+        // A span, not a div: the page styling resizes every div to fit the text column.
+        overlay = document.createElement('span');
+        overlay.setAttribute('id', 'folio-speech-overlay');
+        overlay.style.cssText = 'display:block;position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483647;';
+        document.documentElement.appendChild(overlay);
+        return overlay;
+      }
+
+      function clearHighlight() {
+        if (!overlay) { return; }
+        while (overlay.firstChild) { overlay.removeChild(overlay.firstChild); }
+      }
+
+      var currentHighlightMode = 'sentence';
+
+      function rangeFor(item, mode) {
+        if (mode === 'paragraph' && item.block) {
+          var whole = document.createRange();
+          whole.selectNodeContents(item.block);
+          return whole;
+        }
+        return item.range;
+      }
+
+      // One box per line of text. The browser also reports overlapping boxes for italics and links,
+      // which showed up as several boxes (and darker patches) inside one sentence.
+      function lineBoxes(range) {
+        var raw = range.getClientRects();
+        var rects = [];
+        for (var i = 0; i < raw.length; i++) {
+          var r = raw[i];
+          if (r.width < 1 || r.height < 1) { continue; }
+          rects.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+        }
+        rects.sort(function (a, b) { return a.left - b.left; });
+        var lines = [];
+        for (var j = 0; j < rects.length; j++) {
+          var rect = rects[j];
+          var merged = false;
+          for (var k = 0; k < lines.length; k++) {
+            var line = lines[k];
+            var overlap = Math.min(line.bottom, rect.bottom) - Math.max(line.top, rect.top);
+            var smaller = Math.min(line.bottom - line.top, rect.bottom - rect.top);
+            if (overlap > 0.5 * smaller && rect.left <= line.right + 6) {
+              line.right = Math.max(line.right, rect.right);
+              line.top = Math.min(line.top, rect.top);
+              line.bottom = Math.max(line.bottom, rect.bottom);
+              merged = true;
+              break;
+            }
+          }
+          if (!merged) { lines.push(rect); }
+        }
+        return lines;
+      }
+
+      function drawHighlight(range) {
+        var box = ensureOverlay();
+        clearHighlight();
+        var lines = lineBoxes(range);
+        for (var i = 0; i < lines.length; i++) {
+          var r = lines[i];
+          var mark = document.createElement('span');
+          mark.style.cssText = 'display:block;position:absolute;border-radius:3px;pointer-events:none;' +
+            'left:' + (r.left + window.scrollX) + 'px;top:' + (r.top + window.scrollY) + 'px;' +
+            'width:' + (r.right - r.left) + 'px !important;height:' + (r.bottom - r.top) + 'px !important;' +
+            'max-width:none !important;min-width:0 !important;' +
+            'background:var(--folio-highlight, rgba(255, 200, 0, 0.35));';
+          box.appendChild(mark);
+        }
+      }
+
+      function redrawHighlight() {
+        var item = speechSentences[currentSpeechIndex];
+        if (!item || currentHighlightMode === 'off') { return; }
+        drawHighlight(rangeFor(item, currentHighlightMode));
+      }
+
+      function hasOwnText(el) {
+        for (var i = 0; i < el.childNodes.length; i++) {
+          var child = el.childNodes[i];
+          if (child.nodeType === 3 && /\S/.test(child.nodeValue)) { return true; }
+        }
+        return false;
+      }
+
+      // Some books force justified text with their own styling, which the normal setting cannot beat.
+      // When justification is off, switch those paragraphs to left aligned. Centered ones are left alone.
+      function applyJustification(justify) {
+        var nodes = document.querySelectorAll('p, li, blockquote, dd, dt, div');
+        for (var i = 0; i < nodes.length; i++) {
+          var el = nodes[i];
+          var forced = el.hasAttribute('data-folio-left');
+          if (justify) {
+            if (forced) {
+              el.style.removeProperty('text-align');
+              var original = el.getAttribute('data-folio-align');
+              if (original) { el.style.setProperty('text-align', original); }
+              el.removeAttribute('data-folio-left');
+              el.removeAttribute('data-folio-align');
+            }
+          } else if (!forced) {
+            if (el.localName === 'div' && !hasOwnText(el)) { continue; }
+            if (window.getComputedStyle(el).textAlign === 'justify') {
+              el.setAttribute('data-folio-left', '1');
+              el.setAttribute('data-folio-align', el.style.getPropertyValue('text-align') || '');
+              el.style.setProperty('text-align', 'left', 'important');
+            }
+          }
+        }
+      }
+
+      function pageOfPoint(left) {
+        return Math.max(0, Math.floor((left + window.scrollX + 1) / pageWidth()));
+      }
+
+      function endPageOf(range) {
+        var rects = range.getClientRects();
+        if (!rects.length) { return 0; }
+        return pageOfPoint(rects[rects.length - 1].left);
+      }
+
       window.addEventListener('scroll', function () {
         clearTimeout(scrollTimer);
         scrollTimer = setTimeout(function () { post('page'); }, 90);
@@ -187,15 +465,25 @@ enum ReaderWebScript {
 
       window.addEventListener('resize', function () {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(function () { post('layout'); }, 60);
+        resizeTimer = setTimeout(function () { redrawHighlight(); post('layout'); }, 60);
       });
 
       window.folio = {
-        applyStyle: function (css) {
+        applyStyle: function (css, justify) {
           styleEl.textContent = css;
+          applyJustification(justify !== false);
+          var done = false;
+          function finish() {
+            if (done) { return; }
+            done = true;
+            redrawHighlight();
+            post('layout');
+          }
           window.requestAnimationFrame(function () {
-            window.requestAnimationFrame(function () { post('layout'); });
+            window.requestAnimationFrame(finish);
           });
+          // Timers still run when animation frames are paused (for example with the screen locked).
+          setTimeout(finish, 120);
         },
         reportSoon: function () {
           clearTimeout(scrollTimer);
@@ -214,6 +502,58 @@ enum ReaderWebScript {
             el = el.parentElement;
           }
           return false;
+        },
+        speechPrepare: function (startPage) {
+          speechSentences = collectSentences();
+          var texts = [];
+          for (var i = 0; i < speechSentences.length; i++) { texts.push(speechSentences[i].text); }
+          var start = 0;
+          if (startPage > 0 && speechSentences.length > 0) {
+            var low = 0;
+            var high = speechSentences.length - 1;
+            var found = speechSentences.length - 1;
+            while (low <= high) {
+              var mid = (low + high) >> 1;
+              if (endPageOf(speechSentences[mid].range) >= startPage) { found = mid; high = mid - 1; }
+              else { low = mid + 1; }
+            }
+            start = found;
+          }
+          var ends = [];
+          for (var e = 0; e < speechSentences.length; e++) {
+            ends.push(e === speechSentences.length - 1 || speechSentences[e + 1].block !== speechSentences[e].block);
+          }
+          return { texts: texts, start: start, ends: ends };
+        },
+        speechHighlight: function (index, mode) {
+          var item = speechSentences[index];
+          if (!item) { return -1; }
+          currentSpeechIndex = index;
+          currentHighlightMode = mode || 'sentence';
+          if (currentHighlightMode === 'off') { clearHighlight(); }
+          else { drawHighlight(rangeFor(item, currentHighlightMode)); }
+          // Which pages does this sentence cover, and how much of it is on the first one?
+          var lines = lineBoxes(item.range);
+          if (!lines.length) { return null; }
+          var firstPage = 1e9;
+          var lastPage = -1;
+          for (var i = 0; i < lines.length; i++) {
+            var linePage = pageOfPoint(lines[i].left);
+            firstPage = Math.min(firstPage, linePage);
+            lastPage = Math.max(lastPage, linePage);
+          }
+          var total = 0;
+          var onFirst = 0;
+          for (var j = 0; j < lines.length; j++) {
+            var width = lines[j].right - lines[j].left;
+            total += width;
+            if (pageOfPoint(lines[j].left) === firstPage) { onFirst += width; }
+          }
+          return { page: firstPage, endPage: lastPage, fraction: total > 0 ? onFirst / total : 1 };
+        },
+        speechClear: function () {
+          currentSpeechIndex = -1;
+          clearHighlight();
         },
         hasParseError: function () {
           if (document.getElementsByTagName('parsererror').length > 0) { return true; }
@@ -251,6 +591,7 @@ struct ReaderWebView: UIViewRepresentable {
     let sections: [EPUBSection]
     let target: ReaderLocation
     let style: ReaderWebStyle
+    let readAloud: ReadAloudController
     let onLocationChange: (ReaderPosition) -> Void
     let onToggleChrome: () -> Void
 
@@ -308,12 +649,14 @@ struct ReaderWebView: UIViewRepresentable {
         webView.addGestureRecognizer(pan)
 
         coordinator.webView = webView
+        coordinator.observeScrolling(of: scrollView)
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         let coordinator = context.coordinator
         coordinator.parent = self
+        readAloud.bridge = coordinator
 
         if coordinator.appliedToken != target.token {
             coordinator.appliedToken = target.token
@@ -356,9 +699,47 @@ struct ReaderWebView: UIViewRepresentable {
         private var triedHTMLFallback = false
         private var gestureStartedAtFirstPage = false
         private var gestureStartedAtLastPage = false
+        private var offsetObservation: NSKeyValueObservation?
+        private var programmaticTarget: Int?
+        private var programmaticID = 0
+        private var readyActions: [() -> Void] = []
+        private var firstLoadStart: ContinuousClock.Instant?
 
         init(parent: ReaderWebView) {
             self.parent = parent
+        }
+
+        // MARK: Live page tracking
+
+        /// Watches the scroll position so the page number follows your finger,
+        /// instead of waiting for the page to report back after scrolling stops.
+        func observeScrolling(of scrollView: UIScrollView) {
+            offsetObservation = scrollView.observe(\.contentOffset, options: [.new]) { [weak self] observed, _ in
+                Task { @MainActor [weak self] in
+                    self?.handleScroll(offset: observed.contentOffset.x, width: observed.bounds.width)
+                }
+            }
+        }
+
+        private func handleScroll(offset: CGFloat, width: CGFloat) {
+            guard documentReady, pending == nil, width > 0 else { return }
+
+            // While we are moving to a page ourselves, wait until we arrive.
+            if let target = programmaticTarget {
+                if abs(offset - CGFloat(target) * width) < 1 {
+                    programmaticTarget = nil
+                }
+                return
+            }
+
+            let current = min(max(0, Int((offset / width).rounded())), max(0, pageCount - 1))
+            guard current != page else { return }
+            page = current
+            lastProgression = Double(page) / Double(max(1, pageCount))
+            reportPosition(excerpt: "")
+            webView?.evaluateJavaScript("window.folio && window.folio.reportSoon();", completionHandler: nil)
+            // You turned the page yourself: reading aloud follows you.
+            parent.readAloud.userNavigated()
         }
 
         // MARK: Moving around
@@ -378,7 +759,11 @@ struct ReaderWebView: UIViewRepresentable {
             triedHTMLFallback = false
             page = 0
             pageCount = 1
+            programmaticTarget = nil
             loadID += 1
+            if firstLoadStart == nil {
+                firstLoadStart = ContinuousClock.now
+            }
             webView.alpha = 0
             webView.loadFileURL(fileURL(for: section), allowingReadAccessTo: parent.rootURL)
 
@@ -400,6 +785,8 @@ struct ReaderWebView: UIViewRepresentable {
         private func nextPage() {
             if page < pageCount - 1 {
                 scrollToPage(page + 1, animated: true)
+                reportPosition(excerpt: "")
+                parent.readAloud.userNavigated()
             } else {
                 goToNeighbour(1)
             }
@@ -408,6 +795,8 @@ struct ReaderWebView: UIViewRepresentable {
         private func previousPage() {
             if page > 0 {
                 scrollToPage(page - 1, animated: true)
+                reportPosition(excerpt: "")
+                parent.readAloud.userNavigated()
             } else {
                 goToNeighbour(-1)
             }
@@ -416,6 +805,7 @@ struct ReaderWebView: UIViewRepresentable {
         private func goToNeighbour(_ delta: Int) {
             let next = loadedSection + delta
             guard parent.sections.indices.contains(next) else { return }
+            parent.readAloud.userNavigated()
             go(to: next, pending: delta > 0 ? .progression(0) : .lastPage)
         }
 
@@ -423,6 +813,17 @@ struct ReaderWebView: UIViewRepresentable {
             guard let webView else { return }
             let clamped = min(max(0, index), max(0, pageCount - 1))
             page = clamped
+
+            // Ignore scroll updates until we arrive (with a timeout in case the move is interrupted).
+            programmaticTarget = clamped
+            programmaticID += 1
+            let moveID = programmaticID
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                guard let self, self.programmaticID == moveID else { return }
+                self.programmaticTarget = nil
+            }
+
             if animated {
                 let width = webView.scrollView.bounds.width
                 webView.scrollView.setContentOffset(CGPoint(x: CGFloat(clamped) * width, y: 0), animated: true)
@@ -455,10 +856,35 @@ struct ReaderWebView: UIViewRepresentable {
             reveal()
             reportPosition(excerpt: "")
             webView?.evaluateJavaScript("window.folio && window.folio.reportSoon();", completionHandler: nil)
+            runReadyActions()
+        }
+
+        /// Runs something as soon as the page is laid out and positioned.
+        private func performWhenReady(_ action: @escaping () -> Void) {
+            if documentReady, pending == nil {
+                action()
+            } else {
+                readyActions.append(action)
+            }
+        }
+
+        private func runReadyActions() {
+            guard documentReady, pending == nil else { return }
+            let actions = readyActions
+            readyActions.removeAll()
+            for action in actions {
+                action()
+            }
         }
 
         private func reveal() {
             guard let webView, webView.alpha < 1 else { return }
+            if let start = firstLoadStart {
+                let elapsed = start.duration(to: .now)
+                let milliseconds = Int(elapsed.components.seconds) * 1000 + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
+                print("FOLIO PERF page ready after \(milliseconds) ms")
+                firstLoadStart = nil
+            }
             UIView.animate(withDuration: 0.12) {
                 webView.alpha = 1
             }
@@ -485,7 +911,7 @@ struct ReaderWebView: UIViewRepresentable {
             let style = parent.style
             appliedStyle = style
             webView.evaluateJavaScript(
-                "window.folio && window.folio.applyStyle(\(jsonString(style.css)));",
+                "window.folio && window.folio.applyStyle(\(jsonString(style.css)), \(style.justify ? "true" : "false"));",
                 completionHandler: nil
             )
         }
@@ -541,15 +967,18 @@ struct ReaderWebView: UIViewRepresentable {
                 finishPositioning()
             } else {
                 reveal()
+                runReadyActions()
             }
         }
 
         private func handlePage(pages: Int, page jsPage: Int, excerpt: String) {
             pageCount = max(1, pages)
             guard pending == nil, documentReady else { return }
-            page = min(max(0, jsPage), pageCount - 1)
-            lastProgression = Double(page) / Double(pageCount)
-            reportPosition(excerpt: excerpt)
+            // The page number is tracked live as you scroll. This message only adds the text excerpt,
+            // and is ignored if you have already moved on.
+            if jsPage == page {
+                reportPosition(excerpt: excerpt)
+            }
         }
 
         // MARK: Navigation
@@ -625,7 +1054,17 @@ struct ReaderWebView: UIViewRepresentable {
             triedHTMLFallback = true
             let original = fileURL(for: loadedSection)
             guard let data = try? Data(contentsOf: original) else { return }
-            let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+            var text = String(data: data, encoding: .utf8)
+                ?? String(data: data, encoding: .windowsCP1252)
+                ?? String(decoding: data, as: UTF8.self)
+            // Say outright that the page is UTF-8. Without this the web view guesses, and curly quotes
+            // turn into strange symbols like â€™.
+            text = text.replacingOccurrences(of: "<\\?xml[^>]*\\?>", with: "", options: .regularExpression)
+            if let headRange = text.range(of: "<head[^>]*>", options: [.regularExpression, .caseInsensitive]) {
+                text.insert(contentsOf: "<meta charset=\"utf-8\">", at: headRange.upperBound)
+            } else {
+                text = "<meta charset=\"utf-8\">" + text
+            }
             let copy = original.deletingPathExtension().appendingPathExtension("folio.html")
             do {
                 try text.write(to: copy, atomically: true, encoding: .utf8)
@@ -687,6 +1126,81 @@ struct ReaderWebView: UIViewRepresentable {
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
             true
+        }
+    }
+}
+
+
+// MARK: - Read aloud
+
+extension ReaderWebView.Coordinator: ReadAloudBridge {
+    func speechPrepare(fromCurrentPage: Bool, completion: @escaping @MainActor ([String], Int, [Bool]) -> Void) {
+        performWhenReady { [weak self] in
+            guard let self, let webView = self.webView else {
+                completion([], 0, [])
+                return
+            }
+            let startPage = fromCurrentPage ? self.page : 0
+            webView.evaluateJavaScript(
+                "window.folio ? window.folio.speechPrepare(\(startPage)) : null"
+            ) { result, _ in
+                let dictionary = result as? [String: Any]
+                let sentences = dictionary?["texts"] as? [String] ?? []
+                let start = (dictionary?["start"] as? NSNumber)?.intValue ?? 0
+                let ends = dictionary?["ends"] as? [Bool] ?? []
+                #if DEBUG
+                print("FOLIO SPEECH \(sentences.count) sentences, starting at \(start)")
+                for (offset, text) in sentences.dropFirst(start).prefix(8).enumerated() {
+                    print("FOLIO SPEECH [\(start + offset)] \(text.prefix(120))")
+                }
+                #endif
+                completion(sentences, start, ends)
+            }
+        }
+    }
+
+    func speechHighlight(_ index: Int, completion: @escaping @MainActor (Int?, Double) -> Void) {
+        let mode = UserDefaults.standard.string(forKey: ReadAloudSettings.highlightKey) ?? "sentence"
+        webView?.evaluateJavaScript(
+            "window.folio ? window.folio.speechHighlight(\(index), \"\(mode)\") : null"
+        ) { [weak self] result, _ in
+            guard let self else { return }
+            guard
+                let info = result as? [String: Any],
+                let startPage = (info["page"] as? NSNumber)?.intValue
+            else {
+                completion(nil, 1)
+                return
+            }
+            let endPage = (info["endPage"] as? NSNumber)?.intValue ?? startPage
+            let fraction = (info["fraction"] as? NSNumber)?.doubleValue ?? 1
+            if startPage != self.page {
+                self.scrollToPage(startPage, animated: true)
+                self.reportPosition(excerpt: "")
+            }
+            completion(endPage > startPage ? endPage : nil, fraction)
+        }
+    }
+
+    func speechShowPage(_ target: Int) {
+        guard target != page else { return }
+        scrollToPage(target, animated: true)
+        reportPosition(excerpt: "")
+    }
+
+    func speechClear() {
+        webView?.evaluateJavaScript("window.folio && window.folio.speechClear();", completionHandler: nil)
+    }
+
+    func speechAdvanceToNextSection(completion: @escaping @MainActor (Bool) -> Void) {
+        let next = loadedSection + 1
+        guard parent.sections.indices.contains(next) else {
+            completion(false)
+            return
+        }
+        go(to: next, pending: .progression(0))
+        performWhenReady {
+            completion(true)
         }
     }
 }

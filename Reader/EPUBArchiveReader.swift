@@ -4,7 +4,7 @@ import Compression
 // MARK: - Types used by the web reader
 
 /// One file of the book in reading order (cover, title page, chapter file...).
-struct EPUBSection: Identifiable, Equatable, Sendable {
+struct EPUBSection: Identifiable, Equatable, Sendable, Codable {
     let id: Int                 // position in reading order
     let relativePath: String    // path inside the extracted book folder
     let title: String
@@ -14,9 +14,17 @@ struct EPUBSection: Identifiable, Equatable, Sendable {
 }
 
 /// One row of the Contents list.
-struct ReaderChapterItem: Identifiable, Equatable, Sendable {
+struct ReaderChapterItem: Identifiable, Equatable, Sendable, Codable {
     let id: Int                 // index of the section where the chapter starts
     let title: String
+}
+
+/// What is saved next to an unpacked book so reopening it is instant.
+private struct EPUBBookIndex: Codable {
+    var sections: [EPUBSection]
+    var chapters: [ReaderChapterItem]
+    var totalCharacters: Int
+    var firstBodySection: Int
 }
 
 /// A book unpacked on disk and ready for the web reader.
@@ -57,10 +65,44 @@ enum EPUBArchiveReader {
     // MARK: Web reader entry point
 
     /// Unpacks the EPUB into the Caches folder (once) and describes its sections.
+    /// The second time a book is opened, this only reads a small saved index, so it is almost instant.
     /// Safe to call off the main thread.
     static func openBook(from epubURL: URL?, cacheKey: String) -> EPUBBook? {
+        guard let epubURL else { return nil }
+        let fileManager = FileManager.default
+
+        guard let caches = try? fileManager.url(
+            for: .cachesDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        ) else { return nil }
+
+        let safeKey = String(cacheKey.map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "_" })
+        let rootURL = caches
+            .appendingPathComponent("EPUBReader", isDirectory: true)
+            .appendingPathComponent(safeKey, isDirectory: true)
+        let markerURL = rootURL.appendingPathComponent(".folio-extracted")
+        let indexURL = rootURL.appendingPathComponent("book-index.json")
+
+        // Fast path: already unpacked and indexed for this exact file.
+        let fileSize = ((try? fileManager.attributesOfItem(atPath: epubURL.path))?[.size] as? NSNumber)?.stringValue ?? ""
+        if !fileSize.isEmpty,
+           (try? String(contentsOf: markerURL, encoding: .utf8)) == fileSize,
+           let indexData = try? Data(contentsOf: indexURL),
+           let index = try? JSONDecoder().decode(EPUBBookIndex.self, from: indexData),
+           !index.sections.isEmpty {
+            return EPUBBook(
+                rootURL: rootURL,
+                sections: index.sections,
+                chapters: index.chapters,
+                totalCharacters: index.totalCharacters,
+                firstBodySection: index.firstBodySection
+            )
+        }
+
+        // Slow path (first open): read the whole archive.
         guard
-            let epubURL,
             let archiveData = try? Data(contentsOf: epubURL),
             let entries = try? MinimalZipReader.readEntries(from: archiveData),
             let containerBytes = entries["META-INF/container.xml"],
@@ -75,21 +117,7 @@ enum EPUBArchiveReader {
         guard !opf.spinePaths.isEmpty else { return nil }
 
         // 1. Unpack to disk so the web view can load pages, images, CSS and fonts by path.
-        let fileManager = FileManager.default
-        guard let caches = try? fileManager.url(
-            for: .cachesDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        ) else { return nil }
-
-        let safeKey = String(cacheKey.map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "_" })
-        let rootURL = caches
-            .appendingPathComponent("EPUBReader", isDirectory: true)
-            .appendingPathComponent(safeKey, isDirectory: true)
-
-        let markerURL = rootURL.appendingPathComponent(".folio-extracted")
-        let marker = "\(archiveData.count)"
+        let marker = fileSize.isEmpty ? "\(archiveData.count)" : fileSize
         let alreadyExtracted = (try? String(contentsOf: markerURL, encoding: .utf8)) == marker
 
         if !alreadyExtracted {
@@ -168,11 +196,24 @@ enum EPUBArchiveReader {
             chapters = [ReaderChapterItem(id: firstBody, title: "Start of Book")]
         }
 
+        let totalCharacters = sections.reduce(0) { $0 + $1.characterCount }
+
+        // 4. Save the index so the next open skips all of the above.
+        let index = EPUBBookIndex(
+            sections: sections,
+            chapters: chapters,
+            totalCharacters: totalCharacters,
+            firstBodySection: firstBody
+        )
+        if let indexData = try? JSONEncoder().encode(index) {
+            try? indexData.write(to: indexURL, options: .atomic)
+        }
+
         return EPUBBook(
             rootURL: rootURL,
             sections: sections,
             chapters: chapters,
-            totalCharacters: sections.reduce(0) { $0 + $1.characterCount },
+            totalCharacters: totalCharacters,
             firstBodySection: firstBody
         )
     }

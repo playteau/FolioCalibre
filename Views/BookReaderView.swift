@@ -18,6 +18,12 @@ struct BookReaderView: View {
     @State private var isChromeVisible: Bool = false
     @State private var isShowingTypographySheet: Bool = false
     @State private var isShowingChaptersSheet: Bool = false
+    @State private var saveTask: Task<Void, Never>?
+    @State private var measuredPagesBySection: [Int: Int] = [:]
+    @State private var measuredStyleKey = ""
+    @State private var readAloud = ReadAloudController()
+    @State private var showCustomTimer = false
+    @State private var customTimerText = ""
 
     private var colors: ReaderColors {
         preferences.resolvedColors(for: systemColorScheme)
@@ -48,6 +54,7 @@ struct BookReaderView: View {
                         sections: epub.sections,
                         target: target,
                         style: preferences.webStyle(colors: colors),
+                        readAloud: readAloud,
                         onLocationChange: { handlePositionChange($0) },
                         onToggleChrome: {
                             withAnimation(.easeInOut(duration: 0.2)) {
@@ -76,23 +83,37 @@ struct BookReaderView: View {
                     .tint(colors.text)
             }
 
-            // Software brightness warmth/dimming veil
-            Color.black
-                .opacity(max(0, 1.0 - preferences.softwareBrightness) * 0.65)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-
             if isChromeVisible || loadFailed {
                 readerOverlayChrome
                     .transition(.opacity)
             }
         }
         .statusBarHidden(!isChromeVisible)
+        .alert("Custom sleep timer", isPresented: $showCustomTimer) {
+            TextField("Minutes", text: $customTimerText)
+                .keyboardType(.numberPad)
+            Button("Set") {
+                if let minutes = Int(customTimerText), minutes > 0 {
+                    readAloud.setSleepTimer(.minutes(min(minutes, 720)))
+                }
+                customTimerText = ""
+            }
+            Button("Cancel", role: .cancel) {
+                customTimerText = ""
+            }
+        } message: {
+            Text("Stop reading after this many minutes.")
+        }
         .task {
             await loadBook()
         }
+        .onDisappear {
+            readAloud.stop()
+            saveTask?.cancel()
+            try? modelContext.save()
+        }
         .sheet(isPresented: $isShowingTypographySheet) {
-            ReaderTypographySheet()
+            ReaderTypographySheet(readAloud: readAloud)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 // Keeps the page visible and un-dimmed while the sheet is half open.
@@ -131,6 +152,17 @@ struct BookReaderView: View {
 
                 if epub != nil {
                     Button {
+                        if readAloud.isActive {
+                            readAloud.stop()
+                        } else {
+                            readAloud.start()
+                        }
+                    } label: {
+                        Image(systemName: readAloud.isActive ? "speaker.wave.2.fill" : "speaker.wave.2")
+                    }
+                    .accessibilityLabel(readAloud.isActive ? "Stop reading aloud" : "Read aloud")
+
+                    Button {
                         isShowingChaptersSheet = true
                     } label: {
                         Image(systemName: "list.bullet")
@@ -161,6 +193,57 @@ struct BookReaderView: View {
                 let shownPage = scrubValue.map { min(total, Int($0 * Double(total)) + 1) } ?? book.currentPageNumber
 
                 VStack(spacing: 8) {
+                    if readAloud.isActive, !readAloud.naturalVoiceStatus.isEmpty {
+                        Text(readAloud.naturalVoiceStatus)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    if readAloud.isActive {
+                        HStack(spacing: 32) {
+                            Button {
+                                readAloud.skipBackward()
+                            } label: {
+                                Image(systemName: "backward.fill")
+                            }
+                            .accessibilityLabel("Previous sentence")
+
+                            Button {
+                                readAloud.toggle()
+                            } label: {
+                                Image(systemName: readAloud.mode == .speaking ? "pause.fill" : "play.fill")
+                                    .font(.title2)
+                            }
+                            .accessibilityLabel(readAloud.mode == .speaking ? "Pause" : "Play")
+
+                            Button {
+                                readAloud.skipForward()
+                            } label: {
+                                Image(systemName: "forward.fill")
+                            }
+                            .accessibilityLabel("Next sentence")
+
+                            Menu {
+                                Button("Off") { readAloud.setSleepTimer(.off) }
+                                Button("15 minutes") { readAloud.setSleepTimer(.minutes(15)) }
+                                Button("30 minutes") { readAloud.setSleepTimer(.minutes(30)) }
+                                Button("60 minutes") { readAloud.setSleepTimer(.minutes(60)) }
+                                Button("Custom…") { showCustomTimer = true }
+                                Button("End of chapter") { readAloud.setSleepTimer(.endOfChapter) }
+                            } label: {
+                                Image(systemName: readAloud.sleepTimer == .off ? "moon.zzz" : "moon.zzz.fill")
+                            }
+                            .accessibilityLabel("Sleep timer")
+
+                            Button {
+                                readAloud.stop()
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                            }
+                            .accessibilityLabel("Stop reading")
+                        }
+                        .padding(.bottom, 4)
+                    }
                     Slider(
                         value: Binding(
                             get: { scrubValue ?? book.readingProgress },
@@ -193,15 +276,31 @@ struct BookReaderView: View {
         let fileURL = book.localEPUBFileURL
         let cacheKey = "\(book.libraryID)-\(book.calibreID)"
 
+        let clock = ContinuousClock()
+        let openStarted = clock.now
         let loaded = await Task.detached(priority: .userInitiated) {
             EPUBArchiveReader.openBook(from: fileURL, cacheKey: cacheKey)
         }.value
+        let openTime = openStarted.duration(to: clock.now)
+        let openMilliseconds = Int(openTime.components.seconds) * 1000 + Int(openTime.components.attoseconds / 1_000_000_000_000_000)
+        print("FOLIO PERF openBook took \(openMilliseconds) ms")
 
         guard let loaded else {
             loadFailed = true
             return
         }
         epub = loaded
+        readAloud.configureNowPlaying(
+            title: book.title,
+            author: book.formattedAuthors,
+            coverURL: book.localCoverFileURL
+        )
+        if book.totalEstimatedPages > 1 {
+            let seeded = Double(loaded.totalCharacters) / Double(book.totalEstimatedPages)
+            if seeded >= 150, seeded <= 5_000 {
+                charsPerPage = seeded
+            }
+        }
         target = startLocation(in: loaded)
     }
 
@@ -243,8 +342,23 @@ struct BookReaderView: View {
         position = new
 
         let sectionChars = epub.sections[new.section].characterCount
-        if sectionChars >= 600, new.pageCount >= 2 {
-            charsPerPage = Double(sectionChars) / Double(new.pageCount)
+
+        // The estimate only changes when the page layout changes (font, spacing, margins).
+        let styleKey = "\(preferences.fontSize)-\(preferences.lineSpacingMultiplier)-\(preferences.horizontalMargin)-\(preferences.typeface.rawValue)"
+        if styleKey != measuredStyleKey {
+            measuredStyleKey = styleKey
+            measuredPagesBySection = [:]
+        }
+
+        // Average over every long prose section seen so far, so short or image pages can't skew it.
+        if sectionChars >= 1_500, new.pageCount >= 2 {
+            measuredPagesBySection[new.section] = new.pageCount
+            let measuredChars = measuredPagesBySection.keys.reduce(0) { $0 + epub.sections[$1].characterCount }
+            let measuredPages = measuredPagesBySection.values.reduce(0, +)
+            if measuredPages > 0 {
+                charsPerPage = Double(measuredChars) / Double(measuredPages)
+                UserDefaults.standard.set(charsPerPage, forKey: ReaderStats.charsPerPageKey)
+            }
         }
 
         let progression = Double(new.page) / Double(max(1, new.pageCount))
@@ -258,7 +372,14 @@ struct BookReaderView: View {
         book.totalEstimatedPages = estimatedPages
         book.currentPageNumber = min(estimatedPages, Int(charsRead / charsPerPage) + 1)
         book.lastReadAt = .now
-        try? modelContext.save()
+
+        // Save once you pause, so fast page turning stays smooth.
+        saveTask?.cancel()
+        saveTask = Task {
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard !Task.isCancelled else { return }
+            try? modelContext.save()
+        }
     }
 
     // MARK: Bookmarks
@@ -306,6 +427,10 @@ struct ReaderTypographySheet: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(ReaderPreferences.self) private var preferences
 
+    let readAloud: ReadAloudController
+    @AppStorage(ReadAloudSettings.rateKey) private var speechRate = 0.5
+    @AppStorage(ReadAloudSettings.highlightKey) private var highlightMode = "sentence"
+
     var body: some View {
         @Bindable var prefs = preferences
         NavigationStack {
@@ -317,20 +442,10 @@ struct ReaderTypographySheet: View {
                         }
                         customButton
                     }
-                    Toggle("Match iOS Light & Dark Mode", isOn: $prefs.matchSystemDarkMode)
-                        .disabled(prefs.useCustomColors)
                 }
 
                 if prefs.useCustomColors {
                     customSection
-                }
-
-                Section("Brightness") {
-                    HStack {
-                        Image(systemName: "sun.min")
-                        Slider(value: $prefs.softwareBrightness, in: 0.35...1.0)
-                        Image(systemName: "sun.max.fill")
-                    }
                 }
 
                 Section("Typeface & Size") {
@@ -348,18 +463,38 @@ struct ReaderTypographySheet: View {
                         Text("Balanced").tag(1.55)
                         Text("Relaxed").tag(1.80)
                     }
-                    .pickerStyle(.segmented)
 
                     Picker("Margins", selection: $prefs.horizontalMargin) {
                         Text("Narrow").tag(16.0)
                         Text("Standard").tag(24.0)
                         Text("Wide").tag(36.0)
                     }
-                    .pickerStyle(.segmented)
 
                     Toggle("Justify Body Text", isOn: $prefs.fullJustification)
                 }
+
+                Section {
+                    HStack {
+                        Image(systemName: "tortoise.fill")
+                        Slider(value: $speechRate, in: 0.35...0.65, step: 0.01)
+                            .accessibilityLabel("Speaking speed")
+                        Image(systemName: "hare.fill")
+                    }
+
+                    Picker("Highlight", selection: $highlightMode) {
+                        Text("Sentence").tag("sentence")
+                        Text("Paragraph").tag("paragraph")
+                        Text("Off").tag("off")
+                    }
+                } header: {
+                    Text("Read Aloud")
+                } footer: {
+                    Text(NaturalVoice.isAvailable
+                         ? "The natural voice downloads once, the first time you use read aloud, then works offline."
+                         : "The natural voice isn't included in this build, so Apple voices are used.")
+                }
             }
+            .onChange(of: speechRate) { _, _ in readAloud.settingsChanged() }
             .navigationTitle("Themes & Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -376,7 +511,6 @@ struct ReaderTypographySheet: View {
         let isSelected = !preferences.useCustomColors && preferences.theme == palette
         return Button {
             preferences.useCustomColors = false
-            preferences.matchSystemDarkMode = false
             preferences.theme = palette
         } label: {
             VStack(spacing: 6) {
@@ -553,3 +687,4 @@ struct ChapterListSheet: View {
         }
     }
 }
+

@@ -53,7 +53,7 @@ final class ServerConnectionMonitor {
         if newConfig.requiresAuthentication, let password {
             try? KeychainCredentialsStore.savePassword(password, for: newConfig.username)
         }
-        await client.updateConfiguration(newConfig)
+        client.updateConfiguration(newConfig)
         await probeServer()
         restartHeartbeatLoop()
     }
@@ -126,7 +126,7 @@ final class ServerConnectionMonitor {
                    let first = hosts.first,
                    self.configuration.serverURLString == ServerEndpointConfig.default.serverURLString {
                     self.configuration.serverURLString = first.endpointURL
-                    await self.client.updateConfiguration(self.configuration)
+                    self.client.updateConfiguration(self.configuration)
                     await self.probeServer()
                 }
             }

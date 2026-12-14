@@ -398,6 +398,17 @@ enum ReaderColorMath {
     }
 }
 
+/// Remembered between books so a new book gets a sensible page estimate straight away.
+enum ReaderStats {
+    static let charsPerPageKey = "folio.reader.charsPerPage"
+
+    /// Roughly how many characters fit on a page with your current settings.
+    static var charsPerPage: Double {
+        let stored = UserDefaults.standard.double(forKey: charsPerPageKey)
+        return (stored >= 150 && stored <= 5_000) ? stored : 900
+    }
+}
+
 @Observable
 final class ReaderPreferences {
     var typeface: ReaderTypeface { didSet { persist() } }
@@ -440,14 +451,9 @@ final class ReaderPreferences {
         self.customTextHex = customTextHex
     }
 
+    /// The theme you picked. (It no longer switches by itself with iOS Light and Dark Mode.)
     func effectiveTheme(for systemScheme: ColorScheme) -> ReaderThemePalette {
-        guard matchSystemDarkMode else { return theme }
-        if systemScheme == .dark && !theme.isDark {
-            return .quiet
-        } else if systemScheme == .light && theme.isDark {
-            return .calm
-        }
-        return theme
+        theme
     }
 
     /// The colours to draw the page with: custom colours if chosen, otherwise the preset.
@@ -522,4 +528,3 @@ final class ReaderPreferences {
         )
     }
 }
-

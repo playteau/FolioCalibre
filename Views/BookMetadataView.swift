@@ -49,25 +49,30 @@ struct BookMetadataView: View {
                 // Progress Bar & Primary Action Card
                 VStack(alignment: .leading, spacing: 14) {
                     if let local = existingLocalBook {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("Reading Progress")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("Page \(local.currentPageNumber) of \(max(1, local.totalEstimatedPages))")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
+                        // A book that has never been opened has no progress to show yet.
+                        let hasBeenOpened = local.lastReadAt != nil
+
+                        if hasBeenOpened {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text("Reading Progress")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Text("Page \(local.currentPageNumber) of \(max(1, local.totalEstimatedPages))")
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                                ProgressView(value: local.readingProgress)
+                                    .tint(.blue)
                             }
-                            ProgressView(value: local.readingProgress)
-                                .tint(.blue)
                         }
 
                         Button {
                             onRead(local)
                         } label: {
                             Label(
-                                local.readingProgress > 0 ? "Continue Reading" : "Read Book",
+                                hasBeenOpened ? "Continue Reading" : "Start Reading",
                                 systemImage: "book.fill"
                             )
                             .fontWeight(.semibold)
